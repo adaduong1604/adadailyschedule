@@ -1,0 +1,11 @@
+{
+  "name": "noel-planner",
+  "productName": "Noel Planner",
+  "version": "1.0.0",
+  "description": "Planner Giáng Sinh có nhắc việc",
+  "author": "me",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "^38.0.0", "electron-builder": "^26.0.0" },
+  "build": { "appId": "com.noel.planner", "files": ["main.js", "index.html"], "win": { "target": "portable" }, "mac": { "target": "dmg" }, "linux": { "target": "AppImage" } }
+}
