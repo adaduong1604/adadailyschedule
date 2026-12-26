@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ada's Schedule</title>
+<title>Noel Planner</title>
 <style>
 :root{--blockA:.38;--blockBlur:14px;--accent:#ff6b6b;--gold:#ffd97a;--line:rgba(255,255,255,.18)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -83,7 +83,7 @@ body.wall #view .card{cursor:default}
 <button id="exitWall">Thoát chế độ hình nền</button>
 <div id="app">
   <header>
-    <div><h1><em>Daily</em> Tasks 🎄</h1><div class="sub" id="dateLine"></div></div>
+    <div><h1><em>Merry</em> Planner 🎄</h1><div class="sub" id="dateLine"></div></div>
     <div><div id="clock"></div><div class="sub" id="xmas" style="text-align:right"></div></div>
   </header>
   <nav class="glass" id="nav"></nav>
@@ -117,6 +117,10 @@ body.wall #view .card{cursor:default}
   <h2>Cài đặt giao diện</h2>
   <label>Ảnh / video nền của bạn</label><input type="file" id="bgFile" accept="image/*,video/*">
   <div class="actions" style="margin-top:8px"><button id="bgClear">Dùng nền mặc định</button></div>
+  <label>Nhạc nền (mp3, chọn được nhiều bài)</label><input type="file" id="mFile" accept="audio/*" multiple>
+  <div class="sub" id="mName" style="margin-top:4px"></div>
+  <label>Âm lượng nhạc: <span id="v_volume"></span></label><input type="range" data-s="volume" data-u="%" id="mVol" min="0" max="100">
+  <div class="actions" style="margin-top:8px"><button data-music></button><button id="mNext">Bài tiếp</button><button id="mClear">Gỡ nhạc</button></div>
   <div id="sliders"></div>
   <label class="check"><input type="checkbox" data-s="snow"> Tuyết rơi</label>
   <label class="check"><input type="checkbox" data-s="stars"> Sao băng</label>
@@ -145,7 +149,7 @@ function sample(){
   .map(([d,start,end,title])=>({id:uid(),title,start,end,days:[d],date:mon,until:'',bucket:'BSCRIM',priority:2,before:10,notes:'',checklist:'',state:{}}));
 }
 let tasks=load('np.tasks',null); if(!tasks){tasks=sample();save('np.tasks',tasks)}
-const DEF={bgOpacity:100,bgBlur:0,bgDim:15,blockOpacity:38,blockBlur:14,snowAmount:140,snow:true,stars:true,lights:true,sound:true};
+const DEF={bgOpacity:100,bgBlur:0,bgDim:15,blockOpacity:38,blockBlur:14,snowAmount:140,snow:true,stars:true,lights:true,sound:true,volume:40,musicOn:true};
 let cfg={...DEF,...load('np.cfg',{})};
 let ui={view:'today',offset:0,group:'status',q:'',...load('np.ui',{})}; ui.offset=0; ui.q='';
 const persist=()=>{save('np.tasks',tasks);save('np.cfg',cfg);save('np.ui',{view:ui.view,group:ui.group})};
@@ -173,7 +177,7 @@ function renderNav(){
    +`<button data-nav="-1" aria-label="Trước">‹</button><button data-nav="0">Hôm nay</button><button data-nav="1" aria-label="Sau">›</button>
    ${ui.view==='board'?`<button data-group>Nhóm theo: ${ui.group==='status'?'Trạng thái':'Bucket'}</button>`:''}
    <input id="search" placeholder="Tìm task…" value="${esc(ui.q)}" style="width:140px"><span class="grow"></span>
-   <button class="primary" data-add>+ Task</button><button data-notify>${notifyLabel()}</button><button data-wall>Hình nền</button><button data-settings>⚙ Cài đặt</button>`;
+   <button class="primary" data-add>+ Task</button><button data-notify>${notifyLabel()}</button>${songs.length?`<button data-music>${musicLabel()}</button>`:''}<button data-wall>Hình nền</button><button data-settings>⚙ Cài đặt</button>`;
 }
 const notifyLabel=()=>!('Notification'in window)?'🔕 Không hỗ trợ':Notification.permission==='granted'?'🔔 Đã bật':Notification.permission==='denied'?'🔕 Bị chặn':'🔔 Bật thông báo';
 
@@ -243,7 +247,9 @@ $('#taskDlg').addEventListener('close',()=>{
 
 /* ---- Tương tác ---- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('button,.card,.day,input[data-done]'); if(!el||el.closest('dialog,#toasts'))return;
+  const el=e.target.closest('button,.card,.day,input[data-done]'); if(!el||el.closest('#toasts'))return;
+  if('music' in el.dataset){toggleMusic();return}
+  if(el.closest('dialog'))return;
   const ds=el.dataset;
   if(el.id==='exitWall'){document.body.classList.remove('wall');return}
   if(document.body.classList.contains('wall'))return;
@@ -313,7 +319,7 @@ function applyCfg(){
   $('#bgDim').style.opacity=cfg.bgDim/100; $('#lights').style.display=cfg.lights?'flex':'none';
 }
 $$('[data-s]').forEach(i=>{const k=i.dataset.s;if(i.type==='checkbox')i.checked=cfg[k];
-  i.oninput=()=>{cfg[k]=i.type==='checkbox'?i.checked:+i.value;const o=$('#v_'+k);if(o)o.textContent=cfg[k]+i.dataset.u;applyCfg();if(k==='snowAmount')makeSnow();persist()}});
+  i.oninput=()=>{cfg[k]=i.type==='checkbox'?i.checked:+i.value;const o=$('#v_'+k);if(o)o.textContent=cfg[k]+i.dataset.u;applyCfg();player.volume=cfg.volume/100;if(k==='snowAmount')makeSnow();persist()}});
 $('#closeSet').onclick=()=>$('#setDlg').close();
 const idb=(mode,fn)=>new Promise((res,rej)=>{const o=indexedDB.open('noelPlanner',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>rej(o.error);o.onsuccess=()=>{const tx=o.result.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q.result);tx.onerror=()=>rej(tx.error)}});
 let bgUrl=null;
@@ -331,6 +337,32 @@ $('#impFile').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].
   tasks=j.tasks.map(t=>({bucket:'',notes:'',checklist:'',until:'',before:10,...t,id:String(t.id||uid()).replace(/\W/g,''),priority:[0,1,2,3].includes(t.priority)?t.priority:2,days:t.days||[],state:t.state||{}}));
   cfg={...DEF,...j.cfg};persist();location.reload()}catch{toast('Không nhập được','File không đúng định dạng.')}};
 $('#wipeBtn').onclick=()=>{if(confirm('Xoá toàn bộ task (kể cả lịch mẫu)?')){tasks=[];refresh()}};
+
+/* ---- Nhạc nền ---- */
+const player=new Audio(); let songs=[], cur=0, songUrl=null;
+const musicLabel=()=>player.paused?'▶ Nhạc':'⏸ Nhạc';
+function drawMusic(){
+  $('#mName').textContent=songs.length?`Bài ${cur+1}/${songs.length}: ${songs[cur].name}`:'Chưa có bài nào';
+  $$('[data-music]').forEach(b=>{b.textContent=musicLabel();b.disabled=!songs.length});
+}
+function loadSong(i){
+  cur=(i+songs.length)%songs.length; if(songUrl)URL.revokeObjectURL(songUrl);
+  songUrl=URL.createObjectURL(songs[cur]); player.src=songUrl; player.volume=cfg.volume/100; drawMusic();
+}
+const play=()=>player.play().catch(()=>drawMusic());
+function setSongs(list){
+  player.pause(); songs=list; player.removeAttribute('src'); if(songs.length)loadSong(0); renderNav(); drawMusic();
+}
+function toggleMusic(){if(!songs.length)return; cfg.musicOn=player.paused; persist(); player.paused?play():player.pause()}
+player.onplay=player.onpause=drawMusic;
+player.onended=()=>{loadSong(cur+1);play()};
+$('#mVol').value=cfg.volume; $('#v_volume').textContent=cfg.volume+'%';
+$('#mNext').onclick=()=>{if(!songs.length)return;const on=!player.paused;loadSong(cur+1);if(on)play()};
+$('#mFile').onchange=async e=>{const l=[...e.target.files];if(!l.length)return;setSongs(l);cfg.musicOn=true;persist();play();
+  try{await idb('readwrite',s=>s.put(l,'music'))}catch{toast('Không lưu được nhạc','Nhạc chỉ giữ đến khi bạn đóng app.')}};
+$('#mClear').onclick=async()=>{setSongs([]);$('#mFile').value='';try{await idb('readwrite',s=>s.delete('music'))}catch{}};
+/* Trình duyệt chặn tự phát cho đến khi người dùng bấm vào trang */
+addEventListener('pointerdown',e=>{if(cfg.musicOn&&songs.length&&player.paused&&!e.target.closest('[data-music],#mClear'))play()},{once:true});
 
 /* ---- Hiệu ứng Noel ---- */
 const cv=$('#fx'),cx=cv.getContext('2d');let W,H,flakes=[],meteors=[],twinkles=[];
@@ -363,6 +395,8 @@ function tick(){
   const m=iso(n)+n.getHours()+':'+n.getMinutes(); if(m!==lastMin){lastMin=m;renderNow();if(!drag)render()}
 }
 size();requestAnimationFrame(frame);applyCfg();renderNav();tick();setInterval(tick,1000);
+drawMusic();
+idb('readonly',s=>s.get('music')).then(l=>{if(l?.length){setSongs(l);if(cfg.musicOn)play()}}).catch(()=>{});
 idb('readonly',s=>s.get('bg')).then(f=>f&&showBg(f)).catch(()=>{});
 if(new URLSearchParams(location.search).has('wallpaper')||location.hash==='#wallpaper')document.body.classList.add('wall');
 </script>
