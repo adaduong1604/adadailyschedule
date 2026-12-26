@@ -1,0 +1,11 @@
+{
+  "name": "adapersonalplanner",
+  "productName": "Ada Personal Planner",
+  "version": "1.1.0",
+  "description": "Daily Tasks Manager",
+  "author": "me",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "^38.0.0", "electron-builder": "^26.0.0" },
+  "build": { "appId": "com.noel.planner", "files": ["main.js", "preload.js", "grab.js", "index.html"], "win": { "target": "portable" }, "mac": { "target": "dmg" }, "linux": { "target": "AppImage" } }
+}
